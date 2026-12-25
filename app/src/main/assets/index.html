@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Indomaret Life Simulator 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Local offline Three.js bundled by GitHub Actions, with automatic CDN fallback -->
+  <script src="js/three.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ==================== 1. CINEMATIC INTRO SCREEN ==================== -->
+  <div id="intro-screen">
+    <button id="btn-skip-intro">Lewati ⏭</button>
+    <div class="intro-stripes">
+      <div class="stripe-blue"></div>
+      <div class="stripe-yellow"></div>
+      <div class="stripe-red"></div>
+    </div>
+    <div class="intro-studio">VIR STUDIO 3D ENGINE</div>
+    <div class="intro-logo">INDOMARET LIFE<br/>SIMULATOR 3D</div>
+    <div class="intro-subtitle">Realistis • Full Fitur • Kasir &amp; Pengelola Toko</div>
+    <div class="intro-progress-wrap">
+      <div id="intro-progress-bar"></div>
+    </div>
+    <div id="intro-status">Menyiapkan dunia 3D...</div>
+    <button id="btn-enter-game">MASUK KE MENU UTAMA ▶</button>
+  </div>
+
+  <!-- ==================== 2. LIVE 3D MAIN MENU ==================== -->
+  <div id="main-menu" class="hidden">
+    <div class="menu-left">
+      <div class="brand-pill">
+        <span class="brand-dots">
+          <span style="background:#0c4da2"></span>
+          <span style="background:#facc15"></span>
+          <span style="background:#dc2626"></span>
+        </span>
+        EDISI FULL 3D INDONESIA
+      </div>
+      <div class="menu-title">INDOMARET <span>LIFE 3D</span></div>
+      <div class="menu-desc">
+        Rasakan kehidupan nyata karyawan &amp; pengelola Indomaret: scan kasir QRIS/Tunai, restok rak, layani pembeli 3D realistis, dan kembangkan tokomu!
+      </div>
+      <button id="btn-play" class="menu-btn primary">
+        <span>▶ MULAI SHIFT / LANJUTKAN</span>
+        <span>→</span>
+      </button>
+      <button id="btn-menu-settings" class="menu-btn">
+        <span>⚙ PENGATURAN AUDIO &amp; GRAFIK</span>
+        <span>›</span>
+      </button>
+      <button id="btn-menu-guide" class="menu-btn">
+        <span>📖 PANDUAN BERMAIN &amp; KONTROL</span>
+        <span>›</span>
+      </button>
+      <button id="btn-menu-reset" class="menu-btn danger">
+        <span>↺ RESET PROGRES SHIFT</span>
+        <span>!</span>
+      </button>
+    </div>
+
+    <div class="menu-right">
+      <div class="menu-stats-title">Status Toko Kamu</div>
+      <div class="menu-stat-row"><span>Shift Aktif</span><strong id="menu-stat-day">Hari ke-1</strong></div>
+      <div class="menu-stat-row"><span>Saldo Toko</span><strong id="menu-stat-money">Rp 250.000</strong></div>
+      <div class="menu-stat-row"><span>Pelanggan</span><strong id="menu-stat-served">0 orang</strong></div>
+      <div class="menu-stat-row"><span>Rating Toko</span><strong id="menu-stat-rating">★ 4.7</strong></div>
+      <div class="menu-stat-row"><span>Total Omzet</span><strong id="menu-stat-revenue">Rp 0</strong></div>
+      <div class="cloud-pill">
+        <div id="menu-cloud-badge" class="cloud-badge"><span class="cloud-dot"></span><span id="menu-cloud-text">Memeriksa Cloud...</span></div>
+        <div class="cloud-id-line">ID Toko: <strong id="menu-player-id">IND-000000</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. IN-GAME HUD ==================== -->
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="hud-chip money" id="hud-money">Rp 250.000</div>
+      <div class="hud-chip time" id="hud-time">Hari 1 • 07:00</div>
+      <div class="hud-chip rating" id="hud-rating">★ 4.7</div>
+      <div class="hud-chip">
+        <span>⚡</span>
+        <div class="energy-bar-wrap"><div id="hud-energy-fill"></div></div>
+      </div>
+      <div id="fps-badge">60 FPS</div>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btn-hud-cam" class="icon-btn">Kamera: 1st</button>
+      <button id="btn-hud-phone" class="icon-btn">📱 HP Toko</button>
+      <button id="btn-hud-pause" class="icon-btn">⏸ Menu</button>
+    </div>
+
+    <div id="hud-mission">Tugas: Layani pembeli di kasir &amp; jaga stok rak!</div>
+    <div id="carrying-badge">📦 Membawa Kardus Stok — Dekati rak untuk restok!</div>
+
+    <div id="toast-container"></div>
+
+    <div id="crosshair"></div>
+    <div id="interact-hint">INTERAKSI</div>
+
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="look-zone"></div>
+
+    <div class="action-controls">
+      <div class="sub-actions">
+        <button id="btn-sprint" class="small-ctrl-btn">🏃 LARI</button>
+      </div>
+      <button id="btn-action">INTERAKSI</button>
+    </div>
+  </div>
+
+  <!-- ==================== 4. MODAL PENGATURAN (AUDIO & GRAFIK) ==================== -->
+  <div id="settings-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>⚙ Pengaturan Audio &amp; Tampilan</h2>
+        <button id="close-settings" class="close-btn">✕</button>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>🎵 Volume Musik (BGM)</span>
+          <span id="val-music">55%</span>
+        </div>
+        <input id="slider-music" type="range" min="0" max="100" value="55" />
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>🔊 Volume Efek Musik / Suara (SFX)</span>
+          <span id="val-sfx">80%</span>
+        </div>
+        <input id="slider-sfx" type="range" min="0" max="100" value="80" />
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>🌆 Volume Suara Sekitar (AC &amp; Jalanan)</span>
+          <span id="val-ambient">45%</span>
+        </div>
+        <input id="slider-ambient" type="range" min="0" max="100" value="45" />
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>🖥 Kualitas Tampilan Grafik 3D</span>
+          <span>Real-Time</span>
+        </div>
+        <div class="quality-selector">
+          <button class="quality-btn" data-quality="low">RENDAH<br/><small>Hemat RAM</small></button>
+          <button class="quality-btn active" data-quality="medium">SEDANG<br/><small>Seimbang</small></button>
+          <button class="quality-btn" data-quality="high">TINGGI<br/><small>Ultra Detail</small></button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>🎯 Sensitivitas Kamera</span>
+          <span id="val-sens">100%</span>
+        </div>
+        <input id="slider-sens" type="range" min="40" max="200" value="100" />
+      </div>
+
+      <div class="setting-row-inline">
+        <span>Tampilkan Penghitung FPS</span>
+        <input id="toggle-fps" type="checkbox" style="width:20px;height:20px;accent-color:#facc15;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. MODAL PAUSE ==================== -->
+  <div id="pause-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:380px;">
+      <div class="modal-header">
+        <h2>⏸ Game Dijeda</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button id="btn-resume" class="menu-btn primary"><span>▶ Lanjutkan Shift</span><span>→</span></button>
+        <button id="btn-pause-settings" class="menu-btn"><span>⚙ Pengaturan Audio &amp; Grafik</span><span>›</span></button>
+        <button id="btn-back-menu" class="menu-btn danger"><span>🏠 Kembali ke Menu Utama</span><span>←</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. MODAL KASIR POS ==================== -->
+  <div id="pos-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🖥 Mesin Kasir Indomaret POS</h2>
+        <button id="close-pos" class="close-btn">✕</button>
+      </div>
+      <div class="pos-layout">
+        <div>
+          <div style="font-size:12px;color:#93c5fd;margin-bottom:8px;">
+            Pelanggan: <strong id="pos-customer-name" style="color:#fff">-</strong>
+          </div>
+          <div id="pos-items-list" class="pos-items-list"></div>
+        </div>
+        <div class="pos-summary">
+          <div>
+            <div style="font-size:11px;color:#94a3b8;">TOTAL BELANJA</div>
+            <div id="pos-total-price" class="pos-total">Rp 0</div>
+            <div id="pos-pay-method" style="font-size:12px;color:#fde047;margin-top:6px;">Metode: Tunai</div>
+          </div>
+          <button id="btn-pos-complete" class="pos-pay-btn" disabled>TERIMA PEMBAYARAN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 7. MODAL HP TOKO ==================== -->
+  <div id="phone-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📱 HP Pengelola Indomaret</h2>
+        <button id="close-phone" class="close-btn">✕</button>
+      </div>
+      <div class="phone-tabs">
+        <button class="phone-tab active" data-tab="stock">📦 Stok</button>
+        <button class="phone-tab" data-tab="upgrades">⚡ Upgrade</button>
+        <button class="phone-tab" data-tab="stats">📊 Laporan</button>
+        <button class="phone-tab" data-tab="cloud">☁️ Cloud</button>
+      </div>
+      <div id="phone-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 8. MODAL PANDUAN ==================== -->
+  <div id="guide-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📖 Panduan Bermain</h2>
+        <button id="close-guide" class="close-btn">✕</button>
+      </div>
+      <div style="font-size:13px;line-height:1.6;color:#cbd5e1;">
+        <p><strong>1. Bergerak &amp; Kamera:</strong> Gunakan Joystick kiri untuk berjalan, geser layar kanan untuk melihat 360°. Ketuk <em>Kamera 1st/3rd</em> di kanan atas untuk ganti sudut pandang karakter.</p>
+        <p style="margin-top:8px;"><strong>2. Melayani Kasir:</strong> Saat pembeli 3D selesai mengambil barang dan antre di depan meja kasir, dekati meja kasir lalu tekan tombol hijau <strong>SCAN KASIR</strong>.</p>
+        <p style="margin-top:8px;"><strong>3. Restok Rak:</strong> Barang di rak akan berkurang secara nyata saat diambil pembeli. Ambil kardus di <strong>Gudang (pojok belakang kiri)</strong> lalu dekati rak yang kosong.</p>
+        <p style="margin-top:8px;"><strong>4. Kebersihan &amp; Stamina:</strong> Bersihkan tumpahan di lantai untuk bonus uang, dan minum kopi di pojok pantry belakang untuk memulihkan stamina.</p>
+        <p style="margin-top:8px;"><strong>5. HP Toko:</strong> Pesan kardus tambahan atau beli upgrade seperti <em>Asisten Kasir Otomatis</em> &amp; <em>Scanner Laser Turbo</em>!</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/cloud-sync.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/humans.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
